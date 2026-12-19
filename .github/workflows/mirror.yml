@@ -1,0 +1,39 @@
+name: mirror-claude-vm-9430e0e7
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download official artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          SHA=9430e0e7c16654c4944a5c333c49c2909fb8fc00
+          cd out
+          curl -fL --retry 3 -o rootfs.vhdx.zst "https://downloads.claude.ai/vms/linux/x64/$SHA/rootfs.vhdx.zst"
+          curl -fL --retry 3 -o vmlinuz.zst "https://downloads.claude.ai/vms/linux/x64/$SHA/vmlinuz.zst"
+          curl -fL --retry 3 -o initrd.zst "https://downloads.claude.ai/vms/linux/x64/$SHA/initrd.zst"
+          curl -fL --retry 3 -o initrd-micro.zst "https://downloads.claude.ai/vms/linux/x64/$SHA/initrd-micro.zst"
+          curl -fL --retry 3 -o claude-linux-x64-2.1.353.zst "https://downloads.claude.ai/claude-code-releases/2.1.353/linux-x64/claude.zst"
+      - name: Verify checksums
+        run: |
+          set -euo pipefail
+          cd out
+          cat > SHA256SUMS.txt <<'EOF2'
+          f1901f747ae098ac169c9c356d11a0773e1544ad7e0b52be91c0a3c5124d13e3  rootfs.vhdx.zst
+          586266512091f17cb49552d0fb72603b310e1b851b0acd80f68ee855ddb31025  vmlinuz.zst
+          56fa0b7e648f2264b5879be5cb4788baa38b53d5aaa2dbf97b26b1bc12701c75  initrd.zst
+          a21754ea6a1cc78d899c74159b893889b92b360a73290c6dd837358880873965  initrd-micro.zst
+          95c3acaccb362875218c36a2bb9f8f3019a7b92298f9bedbbcfc1bc4fa561bb2  claude-linux-x64-2.1.353.zst
+          EOF2
+          sha256sum -c SHA256SUMS.txt
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd out
+          gh release create claude-vm-9430e0e7 --repo ${{ github.repository }} --title "Claude VM bundle 9430e0e7" --notes "Official Claude Cowork VM bundle mirror for bundle 9430e0e7 (win32 x64) + Linux Claude Code 2.1.353" rootfs.vhdx.zst vmlinuz.zst initrd.zst initrd-micro.zst claude-linux-x64-2.1.353.zst SHA256SUMS.txt
